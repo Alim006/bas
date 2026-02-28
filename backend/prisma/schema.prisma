@@ -1,0 +1,147 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum VisitType {
+  TOURISM
+  STUDY
+  WORK
+  BUSINESS
+  DIPLOMATIC
+}
+
+enum UserStatus {
+  GREEN
+  YELLOW
+  RED
+  PENDING
+}
+
+enum DocumentType {
+  UNIVERSITY_LETTER
+  MEDICAL_CERTIFICATE
+  DACTYLOSCOPY
+  REGISTRATION
+  WORK_CONTRACT
+  BUSINESS_INVITATION
+  DIPLOMATIC_DOCUMENT
+  PASSPORT
+  MIGRATION_CARD
+}
+
+enum StepStatus {
+  PENDING
+  UPLOADED
+  VERIFIED
+  REJECTED
+}
+
+model User {
+  id                String    @id @default(uuid())
+  phone             String    @unique
+  passwordHash      String?
+  pinHash           String?
+  refreshToken      String?
+
+  // Personal data (encrypted)
+  fullNameEncrypted       String?
+  birthdateEncrypted      String?
+  citizenshipEncrypted    String?
+  passportEncrypted       String?
+  migrationCardEncrypted  String?
+  addressEncrypted        String?
+
+  photoUrl          String?
+  visitType         VisitType?
+  status            UserStatus @default(PENDING)
+  entryDate         DateTime?
+  stayUntil         DateTime?
+
+  isVerified        Boolean   @default(false)
+  isBlocked         Boolean   @default(false)
+
+  documents         Document[]
+  verificationSteps VerificationStep[]
+  qrTokens          QrToken[]
+  auditLogs         AuditLog[]
+
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+}
+
+model Document {
+  id          String       @id @default(uuid())
+  userId      String
+  user        User         @relation(fields: [userId], references: [id])
+  type        DocumentType
+  fileUrl     String
+  ocrData     Json?
+  status      StepStatus   @default(PENDING)
+  uploadedAt  DateTime     @default(now())
+  verifiedAt  DateTime?
+  verifiedBy  String?
+}
+
+model VerificationStep {
+  id          String     @id @default(uuid())
+  userId      String
+  user        User       @relation(fields: [userId], references: [id])
+  stepName    String
+  status      StepStatus @default(PENDING)
+  dueDate     DateTime?
+  completedAt DateTime?
+  documentId  String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model QrToken {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  token       String   @unique
+  expiresAt   DateTime
+  scannedAt   DateTime?
+  scannedBy   String?
+  createdAt   DateTime @default(now())
+}
+
+model Admin {
+  id           String     @id @default(uuid())
+  login        String     @unique
+  passwordHash String
+  name         String     @default("Administrator")
+  isSuper      Boolean    @default(false)
+  auditLogs    AuditLog[]
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  adminId   String?
+  admin     Admin?   @relation(fields: [adminId], references: [id])
+  action    String
+  details   Json?
+  ipAddress String?
+  createdAt DateTime @default(now())
+}
+
+model SmsCode {
+  id        String   @id @default(uuid())
+  phone     String
+  code      String
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([phone])
+}
